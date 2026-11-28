@@ -14,10 +14,14 @@ const LONG_AFTER_MS = 120_000;
 test.describe('silent transcription warning (fake OpenAI)', () => {
   test.beforeEach(async ({ page, fakeOpenAI }) => {
     void fakeOpenAI;
-    await page.clock.install();
     await seedConfig(page);
     await openApp(page);
     await startConversation(page);
+    // Installed only now: the transcript timers start after the conversation
+    // opens. Installed before page load, start-up intermittently stalled before
+    // the data channel was even created, so in the token request or getUserMedia
+    // (seen 2026-11-28 on macOS only; see PR #28).
+    await page.clock.install();
   });
 
   const warning = (page) => page.locator('.toast.error', { hasText: WARNING });
