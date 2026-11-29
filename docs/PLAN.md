@@ -32,7 +32,8 @@ Updated 2026-11-24, after the live test (DECISIONS: neither transcription replac
 8. ⭐ **Stage 8: bring vocabulary practice back.** It's hidden, not abandoned; see below.
 9. **User-requested features:** Stage 9 (listening mode), Stage 10 (dialect selection), Stage
    11 (text input alongside voice), Stage 12 (performance feedback, opt-in), Stage 16 (session
-   history). They're listed in the order requested; the user sets the order.
+   history), Stage 17 (more varied conversations). They're listed in the order requested; the
+   user sets the order.
 10. **Stages 6–7:** external TTS spike and evaluation. Deprioritized: the live test found the
    native voices acceptable. Revisit if voice quality becomes a complaint again.
 
@@ -227,9 +228,10 @@ Split into two parts, because the dialect is decided but the voice isn't:
 - Remove the dead code and settings. The exact list will be confirmed before deleting:
   `js/speech/*`, `js/utils/audio.js`, the unused config keys (SPEC §5; **not** `sessionLength`,
   which Stage 15 puts to use), and the never-called
-  `prompts.js` helpers `getConversationStarters()`/`getAllConversationStarters()`,
-  `generateFollowUp()` and `getVocabularyIntegration()` (PR #18 review), along with the
-  starter half of the dialect tests.
+  `prompts.js` helpers `generateFollowUp()` and `getVocabularyIntegration()` (PR #18 review).
+  **Keep** `getConversationStarters()`/`getAllConversationStarters()` and the starter half of
+  the dialect tests if Stage 17 is planned to land: it puts the starters to use. Delete them
+  only if Stage 17 is dropped.
 - Fix the "Hold the microphone button" toast and escape the profile-card fields.
 - ✅ **Style toasts on desktop** (found 2026-11-24; done 2026-11-25, ahead of the rest of Stage 5,
   because Stage 13a's warning is a toast). Every `.toast`/`.toast-container` rule is
@@ -542,7 +544,65 @@ like the live conversation history.
   change where the learner's words can go. Delete changes what they can remove. **Export writes
   their transcript to a file outside the browser**, a new place their words end up, so PRIVACY
   must name it if built (PR #26 review).
-- Related: Stage 12 (performance feedback) would read the same saved sessions.
+- Related: Stage 12 (performance feedback) would read the same saved sessions, and so would
+  Stage 17's "remember last time" follow-up.
+
+## Stage 17 — More varied conversations ⬜ (user request, 2026-11-28)
+
+**Today:** every session of a given scenario and difficulty plays out almost the same way. The
+user noticed it in the café: the barista always offers a *capuchino* first, and the
+conversation unfolds the same each time. The cause is in the prompt.
+`HablaBotPrompts.generateSystemPrompt()` returns **the same text, byte for byte,** for a given
+scenario and difficulty: vocabulary practice is hidden (Stage 8), so no per-session target words
+go in. Given the same instructions, the model makes much the same choices. Each scenario prompt
+(`prompts.js` `getScenarioPrompts()`) also steers it the same way every time:
+- `VOCABULARIO CLAVE` lists the words in a fixed order (the café's starts `café, capuchino`),
+  and models tend to reach for the first items;
+- `FRASES ÚTILES` is a fixed list in a fixed order, which reads as a script to follow;
+- `INICIO:` is one fixed opening instruction.
+
+The varied opening lines already in the file (`getAllConversationStarters()`, with a random
+picker in `getConversationStarters()`) are never sent; the model writes its own opening.
+
+**Proposal:** vary the prompt per session, keeping each scenario's goals and a sensible order of
+events. Only the details change.
+
+**17a. Shuffle and sample.** Build each session's prompt with the key vocabulary in a random
+order and a random subset of the useful phrases, plus a rule telling the tutor to vary its
+wording and not to follow the list in order.
+
+**17b. A random opening and a situation.** Send one of the scenario-and-difficulty starters as
+the suggested first line, in place of (or beside) the fixed `INICIO:`. Add a short list of
+situations per scenario and pick one each session. For the café, for example: the oat milk has
+run out, the special today is *horchata*, it's raining so the terrace is closed, or the customer
+is in a hurry and wants it to go. The situation must fit the difficulty: a simple one for
+beginners, a complication to negotiate for advanced.
+
+**17c. Remember last time (later, after Stage 16).** Tell the tutor what the last session in
+this scenario covered, so it steers somewhere new. It reads the saved sessions Stage 16 lists,
+so it waits for that.
+
+- **Dialect pass in the same change.** Some café text is Spain Spanish, against the Mexico City
+  dialect chosen in Stage 3a: `¿Qué le pongo?` in `FRASES ÚTILES`, and `apetece` in the café
+  starters. Use Mexican phrasing (for example `¿Qué le sirvo?`, `¿Qué se le antoja?`). Extend the
+  Stage 3a dialect tests to every phrase, starter and situation, so new text is checked too.
+- **Tests first, in `prompts.test.js`.** Pass the random source in (say
+  `generateSystemPrompt(..., { random })`, the injected-side-effect pattern in CLAUDE.md), so
+  tests can fix it:
+  - two different random sources give different prompts, and the same source gives the same
+    prompt;
+  - every variant keeps the scenario's goals, the dialect block and the session rules;
+  - the chosen starter and situation belong to that scenario and difficulty;
+  - every scenario has situations at every difficulty, as the starters do today.
+- **Temperature isn't the fix.** Sampling temperature changes word choice, not where the
+  conversation goes. The current Realtime API may not accept it at all; check OpenAI's docs
+  before relying on it (CLAUDE.md: read the provider's current pages before any model change).
+- **Live check (costs money; needs the user's OK for the run):** start the café scenario a few
+  times per difficulty and compare the greetings and the first few turns. The free browser
+  tests can't judge variety, so this goes on the manual live checklist in TESTING.
+- Stage 5 must not delete the starters if this stage is going ahead (see Stage 5).
+- SPEC: the prompt section, updated in place. DECISIONS: an entry recording why the variety
+  comes from the prompt and not from temperature.
 
 ## Stage 6 — External TTS spike ⏸ (`experiment/external-tts`; deprioritized 2026-11-24: native voices passed the live test)
 

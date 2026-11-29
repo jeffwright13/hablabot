@@ -24,6 +24,9 @@ console and reload.
   that would otherwise make the tutor stop and listen.
 - **Session length settable to the minute:** PLAN Stage 15. A number field (1–60) instead of
   the 5-minute-step slider, remembered between visits.
+- **More varied conversations (2026-11-28):** PLAN Stage 17. Sessions of the same scenario
+  start and unfold the same way each time (the café barista always offers a *capuchino*). Vary
+  the wording, the phrases and their order per session, keeping the scenario's logic.
 
 ## Product questions (they block PLAN Stage 6)
 
